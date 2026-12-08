@@ -47,6 +47,28 @@ sudo ufw status verbose
 VirtualBox... Windows・Mac・Linuxで使えるマルチプラットフォームの定番仮想化ソフト。特にx86系(32bit版のCPU)のpcに強い。
 UTM... Apple製品（Mac / iPad / iPhone）専用の仮想化ソフト。
 
+## 課題で設定したこと
+
+### sudoを入れて、ユーザーをグループにいれる
+```bash
+su -
+apt update
+apt install sudo
+groupadd user42
+usermod -aG sudo,user42 ユーザー
+exit
+```
+グループに追加できたか確認
+```
+
+exit
+ユーザーログアウト→再度ログイン
+groups
+sudo whoami
+# 
+```
+
+
 ## KeyWords
 ##### 仮想マシン
 物理コンピューター上に、ソフトウェアで作った「仮想的なコンピュータ」メリットは実質的に複数のコンピュータを1台で運用できるのでコスト◎。
