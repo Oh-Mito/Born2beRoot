@@ -22,17 +22,30 @@
 #### セキュリティーポリシー
 #### ユーザー管理
 #### インストールしたサービス
+- Vim
+- ssh
+- UFW
 
 #### 各種比較
 ##### Debian vs Rocky Linux
 Debianは汎用的に使えてrockyは主に商用。
 ##### AppArmor vs SELinux
-
+どちらもアクセス権限を指定するためのアーキテクチャで、ファイルパスで権限設定するのがAppArmor。プロセスとファイルに貼られたラベルという情報とポリシーを元に権限を検証するのがSElinux。
 ##### UFW vs firewalld
+UFW... Debian系のosに向いている。許可、拒否のルールをシンプルに書ける。<BS>
+firewalld...RockyなどのRHEL系に向いてる。ネットワークの信頼度ごとに「ゾーン（public、dmz、dropなど）」を分け、そこにインターフェースや送信元、サービスを割り当てて管理。細かく設定できる。
+```bash
 
+# ufwインストール、ルールの適応
+sudo apt install ufw
+sudo ufw allow 4242
+sudo ufw enable
+sudo ufw status verbose
+
+```
 ##### VirtualBox vs UTM
-
-
+VirtualBox... Windows・Mac・Linuxで使えるマルチプラットフォームの定番仮想化ソフト。特にx86系(32bit版のCPU)のpcに強い。
+UTM... Apple製品（Mac / iPad / iPhone）専用の仮想化ソフト。
 
 ## KeyWords
 ##### 仮想マシン
@@ -89,7 +102,8 @@ sudo でコマンドを実行するとき、ユーザーのパスを使わず、
 ##### プロセッサ
 cpu,gpuなどの演算、制御処理が可能な装置
 
-
+##### RAM(Random access Memory)
+一時的にデータを保存するメモリ
 
 ---
 ##### apt
@@ -97,6 +111,9 @@ cpu,gpuなどの演算、制御処理が可能な装置
 ##### aptitude
 パッケージ管理システム。インストールする必要がある。対話型モード（CUI）もある。依存関係の解決案の提示を対話的にしてくれるので、複雑な依存関係の解決に便利。
 
+---
+##### NAT
+自宅や社内などのLANで使われる「プライベートIPアドレス」と、インターネット上で使われる「グローバルIPアドレス」をルーターなどで変換しながら通信する仕組み（接続方法)
 ## Resources
 
 ### 参考資料
