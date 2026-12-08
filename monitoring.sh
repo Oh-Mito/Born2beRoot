@@ -12,14 +12,14 @@ total_disk=$(df -m | awk '/^\/dev/ {total_sum += $2} END {printf "%.0f\n", total
 used_disk=$(df -m | awk '/^\/dev/ {used_sum += $3} END {print used_sum}')
 disk_usage_rate=$(df -m | awk '/^\/dev/ {total_sum += $2; used_sum += $3} END {printf  "%.2f%%\n", used_sum/total_sum * 100}')
 
-cpu_lord=$(top -bn1 | awk '/^%Cpu/ {print 100-$8}')
+cpu_load=$(vmstat 1 2 | tail -n 1 | awk '{print 100-$15}')
 
 last_boot=$(uptime -s | cut -d: -f1,2)
 
 if lsblk -o TYPE | grep -q "lvm"; then
-    lvm_use="yes"
+	lvm_use="yes"
 else
-    lvm_use="no"
+	lvm_use="no"
 fi
 
 tcp_conn=$(ss -ta | grep -c "ESTAB")
@@ -36,7 +36,7 @@ message="#Architecture: $architecture
 #vCPU: $virtual_cpu
 #Memory Usage: ${used_mem}/${total_mem}MB ($mem_usage_rate)
 #Disk Usage: ${used_disk}/${total_disk}Gb ($disk_usage_rate)
-#CPU load: ${cpu_lord}%
+#CPU load: ${cpu_load}%
 #Last boot: ${last_boot}
 #LVM use: ${lvm_use}
 #TCP Connections: ${tcp_conn} ESTABLISHED
@@ -44,5 +44,4 @@ message="#Architecture: $architecture
 #Network: IP ${ip_addr} (${mac_addr})
 #Sudo: ${sudo_cmd} cmd"
 
-echo "$message"
 wall "$message"

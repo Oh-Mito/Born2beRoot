@@ -34,42 +34,133 @@ Debianは汎用的に使えてrockyは主に商用。
 ##### UFW vs firewalld
 UFW... Debian系のosに向いている。許可、拒否のルールをシンプルに書ける。<BS>
 firewalld...RockyなどのRHEL系に向いてる。ネットワークの信頼度ごとに「ゾーン（public、dmz、dropなど）」を分け、そこにインターフェースや送信元、サービスを割り当てて管理。細かく設定できる。
-```bash
-
-# ufwインストール、ルールの適応
-sudo apt install ufw
-sudo ufw allow 4242
-sudo ufw enable
-sudo ufw status verbose
-
-```
 ##### VirtualBox vs UTM
 VirtualBox... Windows・Mac・Linuxで使えるマルチプラットフォームの定番仮想化ソフト。特にx86系(32bit版のCPU)のpcに強い。
 UTM... Apple製品（Mac / iPad / iPhone）専用の仮想化ソフト。
 
 ## 課題で設定したこと
+### 1.スナップショットを取る
+1. シャットダウン
+```bash
+su -
+poweroff
+```
+2. VirtualBox のメイン画面で、左の Born2beRoot の右側にある ≡（メニュ-)→ スナップショット を選ぶ。
+3. *作成*（カメラのアイコン）を押し、名前を after-install などにして OK
+4. 起動 を押して、暗号化のパスフレーズを入力し、`omito` でログイン
 
-### sudoを入れて、ユーザーをグループにいれる
+### 2.sudoを入れて、ユーザーをグループにいれる
 ```bash
 su -
 apt update
 apt install sudo
 groupadd user42
-usermod -aG sudo,user42 ユーザー
+usermod -aG sudo,user42 ユーザー名
 exit
-```
-グループに追加できたか確認
-```
-
+#グループに追加できたか確認
 exit
 ユーザーログアウト→再度ログイン
 groups
 sudo whoami
-# 
 ```
 
+### 3.SSHをポート4242にして、rootでのログインを禁止にする
+1. **/etc/ssh/sshd_config**をvimで開く
+2. '#port 22'を'Port 4242'に編集
+3. '#PermitRootLogin prohibit-password'を'PermitRootLogin no'
 
-## KeyWords
+### 4. UFWで4242だけ開ける
+```bash
+# ufwインストール、ルールの適応
+sudo apt install ufw
+sudo ufw allow 4242
+sudo ufw enable
+sudo ufw status verbose
+```
+
+### 5.PC の 4242 番に来た通信を VM の 4242 番に転送する設定をする
+1. VM ウィンドウのメニューで「仮想マシン」→「設定」→「ネットワーク」→「アダプター 1」を開く
+2. 「高度」を開いて「ポートフォワーディング」を押す
+3. 右側の ＋ を押して、設定
+   - プロトコル：TCP
+   - ホストポート：4242
+   - ゲストポート：4242
+   - IP の欄は空欄のまま
+4. OK を押す
+
+### 6.校舎の PC のターミナルから接続する
+```bash
+#ホスト側で実行しよう
+ssh omito@localhost -p 4242
+```
+
+### 7. パスワードポリシー設定
+
+#### 期限関連の設定方法
+1. 設定ファイルを開く
+```bash
+sudo vim /etc/login.defs
+```
+2. - PASS_MAX_DAYS 99999 → 30（30日で期限切れ）
+- PASS_MIN_DAYS 0 → 2（変更してから2日間は、再変更できない）
+- PASS_WARN_AGE 7 → 7のまま（期限の7日前から警告を出す）
+
+#### パスワードの内容の設定方法
+1. パスワード変更時のポリシーチェックツールの追加
+```bash
+sudo apt install libpam-pwquality
+```
+
+2. 設定ファイルを開く
+```bash
+sudo vim /etc/security/pwquality.conf
+```
+3. 条件を適応させる
+- 10文字以上 → minlen = 10
+- 大文字を1つ以上含む → ucredit = -1
+- 小文字を1つ以上含む → lcredit = -1
+- 数字を1つ以上含む → dcredit = -1
+- 同じ文字を4つ以上続けない → maxrepeat = 3
+- ユーザー名を含まない → usercheck = 1
+- 前のパスワードと7文字以上違う → difok = 7
+- root も同じルールに従う → enforce_for_root
+
+#### 現在のパスワードにも期限を適応させる方法
+login.defs の設定は、これから作るユーザーにしか効かないので、今いるomitoとrootには、chage コマンドで個別に設定
+```bash
+sudo chage -M 30 -m 2 -W 7 omito
+sudo chage -M 30 -m 2 -W 7 root
+sudo chage -l omito
+sudo chage -l root
+#-M は最大日数、-m は最小日数、-W は警告日数
+```
+#### パスワードを変える
+```bash
+#userのパスワード変更
+passwd
+#rootのパスワード変更
+sudo passwd root
+```
+
+### sudoのルール設定
+visudo ... LinuxやUNIX系OSでsudoの設定ファイル（/etc/sudoers）を安全に編集するための専用コマンド
+- パスワードの入力は3回まで → passwd_tries=3
+- 間違えたときに独自のメッセージを出す → badpass_message="エラーメッセージ"
+- 実行したコマンドを記録する → logfile="/var/log/sudo/sudo.log"
+- 入力と出力の両方を記録する → log_input,log_output
+- 記録の保存先 → iolog_dir="/var/log/sudo"
+- TTY モード → requiretty
+  - 「本物のターミナルからしか sudo を使えない」という意味
+- sudo が使うコマンドの場所を制限する → secure_path=課題の例のパス
+
+
+### AppArmor の確認
+```bash
+sudo aa-status | head -n 3
+systemctl is-enabled apparmor
+```
+
+## このブロジェクトで学習した用語
 ##### 仮想マシン
 物理コンピューター上に、ソフトウェアで作った「仮想的なコンピュータ」メリットは実質的に複数のコンピュータを1台で運用できるのでコスト◎。
 ##### VirtualBox
@@ -142,6 +233,7 @@ cpu,gpuなどの演算、制御処理が可能な装置
 
 - [課題pdf](https://cdn.intra.42.fr/pdf/pdf/197915/en.subject.pdf)
 - [第3回　ストレージを柔軟に管理する（LVMの導入)](https://shell-mag.com/3rd_linuxoperations/)
+- [5分で理解するfail2ban](https://qiita.com/Brutus/items/28f4dc2054ad7de54e73)
 - [Nani翻訳](https://nani.now/ja)
 
 ### AIの使用について
